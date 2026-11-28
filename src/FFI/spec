@@ -1,0 +1,76 @@
+FFI spec
+
+nid = node id
+sid = shader id
+rasfu = rest are reserved for future use
+
+nid size: uint64_t
+sid size: uint64_t
+
+request:
+  [cmd size - uint32_t] [cmd type - uint16_t] [cmd action - uint16_t] [req id - uint32_t] [reserved - uint32_t] [payload]
+  reserved must be 0
+
+  cmd size = packet size
+  cmd type:
+    wlbl = 0
+    node = 1
+    render = 2
+    meta = 3 
+    engine = 4
+    objects = 5
+    ... 
+    rasfu.
+  cmd action:
+    wlbl:
+      load by nid = 0
+      delete by nid = 1
+      delete last = 2
+      ... 
+      rasfu.
+    node:
+      create = 0
+      load into nid = 1
+      delete by nid = 2
+      delete all = 3
+      ...
+      rasfu.
+    render:
+      load shader by nid = 0
+      delete shader by sid = 1
+      apply shader by sid = 2
+      apply by sid with override = 3
+      ...
+      rasfu.
+    meta:
+      get engine version = 0
+      get protocol version = 1
+      crash with log = 2
+      terminate conn = 3 // free listening list and delete fds
+      ...
+      rasfu.
+    engine:
+      set param = 0
+      ...
+      rasfu.
+    objects:
+      listen for nid = 0 payload: [nid - uint64_t] [event type - uint32_t]
+      unsubscribe by nid = 1
+      ... 
+      rasfu.
+response:
+  [res size - uint32_t] [res type - uint16_t] [res flags - uint16_t] [res id - uint32_t] [reserved - uint32_t] [payload]
+  reserved = 0 always, if not invalid request. (partialally protects from garbage) 
+  res type:
+    ACCEPTED = 0
+    REJECTED = 1
+    GLOBAL EVENT = 2 
+    STOP ACT = 3 // cmd command to terminate self (aka receiver, soft termination, do not try to write because fd will be closed from engine's end.)
+    LISTENED EVENT = 4
+    ...
+    rasfu.
+  res flags:
+    is err = 1 payload [err - uint32_t]
+    headless = 2 // has no payload
+    ...
+    rasfu.

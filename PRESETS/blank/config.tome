@@ -1,0 +1,47 @@
+// tome is just std settings for a project, they're RW, not read only
+// concept, may change in process of implementation
+<project>
+[folderspace] = project
+[app-name] = "WL engine proj"
+[window-name] = "Game: $app-name"
+[ui] = {static, dynamic} // static - no interact, dynamic: update On event
+
+<logic>
+[gravity-proc-cap] = none // how many hertz cap
+[vsync] = true
+[min-ram] = 4GB
+
+<main>
+[world-main] = "worlds/mainScreen.wlbl"
+[eq] = {std, "survival"} // apply first match
+
+<renderer>
+[type] = [2, 2.5, 3]D
+[backend] = {vulkan, opengl} // apply first match
+
+<sound>
+[backend] = {deepDynamic, plain}
+[volume] = 100
+
+<build>
+
+<<req>>
+
+[cpp-comp] = {g++, clang++} [.lang] = compiled
+[python] = {python} [.lang] = interpreted
+
+<<exec>>
+
+[cpp-comp] $proj/scripts/loader.cpp
+
+// the engine does it itself, if any fails send error
+
+<<type>>
+
+[method] = folder // save into a bin folder containing a folder named as the game, all assets and compiled scripts with the config, and the engine
+[output] = "${app-name}_bin"
+
+<runtime>
+<<apps>>
+[loader] = [Native "scripts/loader$SYS_EXEC_DI"] // wait till all exit, sequencial triggering
+[runtime] = [[python] "scripts/main.py"]

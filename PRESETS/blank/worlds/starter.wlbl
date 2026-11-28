@@ -1,0 +1,4 @@
+DEFINE MAP:map
+DEFINE OBJ:objectLoader
+OBJ.setFolder("$ENGINE_LOCATION/data/models")
+OBJ.loadAll()
