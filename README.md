@@ -6,9 +6,11 @@ WIP
 ## name meaning
 WL engine means World Light Engine
 
+### -- Linux only! --
+
 ## what is it?
 
-a polyglot game engine, focused on code-first development, while also being relatively lightweight.
+World Light Engine is a polyglot game engine, focused on code-first development, while also being relatively lightweight.
 
 ## why?
 
