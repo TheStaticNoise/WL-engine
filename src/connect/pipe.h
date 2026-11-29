@@ -19,21 +19,23 @@ namespace WL_engine::FFI {
           return (fd[0] > 0 && fd[1] > 0);
         };
         port new_port;
-        int client_to_engine[2];
-        int engine_to_client[2];
+        int client_to_engine[2]={-1, -1};
+        int engine_to_client[2]={-1, -1};
 
         pipe2(engine_to_client, O_DIRECT | O_CLOEXEC);
         pipe2(client_to_engine, O_DIRECT | O_CLOEXEC);
         if (!check(client_to_engine) || !check(engine_to_client)) {
-          // fail path
+          // fail add
           new_port.error = 1;
-          return new_port;
         }
         new_port.write = engine_to_client[1];
         new_port.client_read  = engine_to_client[0];
         new_port.client_write = client_to_engine[1];
         new_port.read  = client_to_engine[0];
         return new_port;
+    }
+    inline bool is_err(port& obj) {
+      return obj.error != 0;
     }
 
     // call in child process, links IO to the port
