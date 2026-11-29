@@ -1,7 +1,7 @@
 // ALGORITHM COLSTD TEST
 #include <iostream>
 #include <vector>
-#include "../Renderer/algorithm/algorithm.h"
+#include "../rend/algorithm.h"
 using namespace WL_engine::algorithm;
 
 int main() {
