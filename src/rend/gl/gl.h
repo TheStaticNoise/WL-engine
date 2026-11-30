@@ -45,13 +45,49 @@ namespace WL_engine::rend::gl {
     private: 
       GLuint textsh = 0, rectsh = 0;
       struct texture {
-        GLuint texture;
+        GLuint id;
         int64_t x;
         int64_t y;
       };
       std::vector<texture> textures;
 
-    public: 
+    public:
+      enum class texture_format {
+        r8,
+        rg8,
+        rgb8,
+        rgba8,
+        srgb8,
+        srgb8_alpha8,
+        rgba16f
+      };
+      void uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
+        GLuint text;
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glGenTextures(1, &text);
+        glBindTexture(GL_TEXTURE_2D, text);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        switch (format) {
+          case texture_format::r8: 
+            break;
+        }
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_R8,
+            x,
+            y,
+            0,
+            GL_RED,
+            GL_UNSIGNED_BYTE,
+            data
+            );
+      }
   };
 }
 
