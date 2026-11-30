@@ -1,3 +1,4 @@
+#include <array>
 #include <string>
 #include <algorithm>
 #include <cstdint>
@@ -77,7 +78,7 @@ path_data parse_path(std::string path) {
             }
             temp = std::getenv(envVar.c_str());
             if (temp == NULL) {
-                std::cerr << "[wlctl] Bad env arg! failed to read, aborting!!! [err CRIT]" << std::endl;
+                std::cerr << "[wlctl] Bad env arg! failed to read" << std::endl;
                 ret.err = path_err::bad_var;
                 return ret;
             }
@@ -177,4 +178,22 @@ compInfo arg_match(std::vector<std::string> args) {
         }
     }
     return q;
+}
+
+int main(void) {
+  std::array<std::string, 6> tests = {
+    "~/.config/you",
+    "$HOME/.config/you",
+    "/home/$USER/.config/you",
+    "$NOTEXISTS/x"
+  };
+  for (int i = 0; i < tests.size(); i++) {
+    auto pinfo = parse_path(tests[i]);
+    if (pinfo.err != path_err::no_err) {
+      std::cerr << "path err " << (int) pinfo.err << "\n";
+      continue;
+    }
+    std::cerr << pinfo.path.size() << "\n";
+    std::cerr << pinfo.path << "\n";
+  }
 }
