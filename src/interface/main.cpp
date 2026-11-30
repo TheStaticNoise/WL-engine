@@ -1,78 +1,79 @@
 #include <iostream>
 #include <fstream>
+#include <vector>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/epoll.h>
 #include <cstring>  // for strlen
-#include "../FFI/connect.h"
+#include "../connect/pipe.h"
 
 namespace WL_engine {
-    int ENGINE_entry(int target_refresh) {
-        int msFPS = 1000 / target_refresh;
-        int epfd = epoll_create1(0);
-        auto e = FFI::new_port();
-        int pid;
-        if ((pid = fork()) == 0) {
-            // child
-            link(e);
-            execlp("python3", "python3", "test.py", NULL);
-            exit(1);
-        } else {
-            epoll_event ev;
-            ev.events = EPOLLIN;
-            ev.data.fd = e.read;
-            epoll_ctl(epfd, EPOLL_CTL_ADD, e.read, &ev);
+  struct config {
+    uint64_t minram = 0;
+    uint64_t fps_scope = 0;
+    uint64_t frame = 0;
+  };
+  enum class type: uint8_t {loader, runtime}; // depends on type, if loader then don't restart, othervise restart
 
-            const char* msg1 = "[wl engine] ver 1.1.1\n";
-            write(e.write, msg1, strlen(msg1));
+  struct execve_template {
+    const char* path;
+    char* const* argv;
+    char* const* envp;
+    type role;
+  };
+  int spawn_app(execve_template exec, FFI::port port) {
+      pid_t pid = fork();
 
-            epoll_event events[10];
-            int n = epoll_wait(epfd, events, 10, -1);
-            if (n > 0) {
-                char ee[128];
-                int size = read(e.read, ee, sizeof(ee) - 1);
-                if (size > 0) {
-                    ee[size] = '\0';
-                    std::cout << "Client: " << ee << "\n";
-                }
-            }
-
-            const char* msg2 = "[wl engine] ver 1.1.2\n";
-            write(e.write, msg2, strlen(msg2));
-
-            n = epoll_wait(epfd, events, 10, -1);
-            if (n > 0) {
-                char ee[128];
-                int size = read(e.read, ee, sizeof(ee) - 1);
-                if (size > 0) {
-                    ee[size] = '\0';
-                    std::cout << "Client: " << ee << "\n";
-                }
-            }
-
-            const char* msg3 = "<exec> print(\"GFY\")\n\0";
-            write(e.write, msg3, strlen(msg3));
-
-            n = epoll_wait(epfd, events, 10, -1);
-            if (n > 0) {
-                char ee[128];
-                int size = read(e.read, ee, sizeof(ee) - 1);
-                if (size > 0) {
-                    ee[size] = '\0';
-                    std::cout << "Client: " << ee << "\n";
-                }
-            }
-
-            FFI::terminate(e);
-            close(epfd);
-            waitpid(pid, NULL, 0);
-            return 0;
+      if (pid < 0) {
+        std::cerr << "fork err\n";
+        return -1;
+      }
+      if (pid == 0) {
+        // child
+        if (FFI::is_err(port)) {
+          return -2;
         }
+        FFI::bind(port);
+        execvpe(exec.path, exec.argv, exec.envp);
+        _exit(127);
+      }
+      return 0;
+  }
+  int begin(config cfg, std::vector<execve_template> childs) {
+    struct child_instance {
+      FFI::port port;
+      execve_template data;
+    };
+    std::vector<child_instance> children;
+
+    for (auto& child : childs) {
+      children.emplace_back(child_instance{FFI::new_port(), child});
+
+      if (spawn_app(child, children.back().port)) {
+        // not spawned
+      }
     }
+    return 0;
+  }
 }
 
-int main() {
-    WL_engine::ENGINE_entry(60);
-    return 0;
+int main(int argc, char* argv[], char* envp[]) {
+  WL_engine::config cfg = {
+    0, 0, 0
+  }; 
+  std::vector<WL_engine::execve_template> children;
+  char* python_argv[] = {
+    (char*)"python3",
+    (char*)"src.py",
+    nullptr
+  };
+  children.push_back(WL_engine::execve_template{
+      "python3", 
+      python_argv,
+      envp,
+      WL_engine::type::runtime
+      });
+  WL_engine::begin(cfg, children);
+  return 0;
 }

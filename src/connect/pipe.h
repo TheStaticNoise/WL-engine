@@ -1,6 +1,5 @@
 #pragma once
 
-#include "connect.h"
 #include <sys/wait.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -39,7 +38,7 @@ namespace WL_engine::FFI {
     }
 
     // call in child process, links IO to the port
-    inline void link(port obj) {
+    inline void bind(port& obj) {
         dup2(obj.client_write, STDOUT_FILENO); // it closes automatically!!!
         dup2(obj.client_read, STDIN_FILENO);
     }

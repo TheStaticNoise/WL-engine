@@ -1,7 +1,8 @@
 #pragma once
 #include <iostream>
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
-#include "opengl/GLrend.h"
+#include "gl/gl.h"
 
 #define WLENGINE_HANDLE_OPENGL 1
 namespace WL_engine {
