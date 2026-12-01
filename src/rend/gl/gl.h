@@ -1,7 +1,12 @@
 #pragma once
 #include <new>
+#include <iostream>
+#include <stdexcept>
 #include <vector>
 #include "../../../external/glad/include/glad/gl.h"
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#include <exception>
 
 namespace WL_engine::rend::gl {
   const char* WL_simpleVertex = 
@@ -51,17 +56,71 @@ namespace WL_engine::rend::gl {
         int64_t y;
       };
       std::vector<texture> textures;
+      struct shader_pack {
+        GLuint id = 0;
+        GLint status = 0;
+      };
 
+      shader_pack create_shader(const char* src, GLenum type) {
+        shader_pack pack{};
+        pack.id = glCreateShader(type);
+        glShaderSource(pack.id, 1, &src, NULL);
+        glCompileShader(pack.id);
+        glGetShaderiv(pack.id, GL_COMPILE_STATUS, &pack.status);
+        return pack;
+      }
     public:
+      Instance() { 
+        if (!gladLoadGL((GLADloadfunc)glfwGetProcAddress)) {
+          throw std::runtime_error("GLAD gl load err");
+        }
+        // loaded GL
+        auto check_shader = [](shader_pack pack) {
+          if (!pack.status) 
+            throw std::runtime_error("GL shader bad pack");
+        };
+        auto CompileApp = [](shader_pack vertex, shader_pack fragment) {
+          GLuint program = glCreateProgram();
+
+          glAttachShader(program, vertex.id);
+          glAttachShader(program, fragment.id);
+          
+          glLinkProgram(program);
+
+          GLint success;
+          glGetProgramiv(program, GL_LINK_STATUS, &success);
+
+          char log[512]{};
+          if (!success) {
+            glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+            std::cerr << "Shader compilation failed:\n" << log << '\n';
+            throw std::runtime_error("GL PROGRAM compile err");
+          }
+          return program;
+        };
+        try {
+          auto rect1 = create_shader(WL_simpleVertex, GL_VERTEX_SHADER);
+          check_shader(rect1);
+          auto rect2 = create_shader(WL_simpleFragment, GL_FRAGMENT_SHADER);
+          check_shader(rect2);
+          auto text1 = create_shader(WL_TextureVertex, GL_VERTEX_SHADER);
+          check_shader(text1);
+          auto text2 = create_shader(WL_TextureFragment, GL_FRAGMENT_SHADER);
+          check_shader(text2);
+          rectsh = CompileApp(rect1, rect2);
+          textsh = CompileApp(text1, text2);
+        } catch (std::exception& e) {
+          throw e;
+        }
+      }
+
       enum class texture_format {
         r8,
         rg8,
         rgb8,
         rgba8,
-        srgb8,
-        srgb8_alpha8,
-        rgba16f
       };
+
       int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
         GLint internal = 0;
         GLenum format_ac = 0;
@@ -95,7 +154,7 @@ namespace WL_engine::rend::gl {
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        
+
         glTexImage2D(
             GL_TEXTURE_2D,
             0,
@@ -106,12 +165,12 @@ namespace WL_engine::rend::gl {
             format_ac,
             GL_UNSIGNED_BYTE,
             data
-        );
+            );
         textures.push_back({
             text, 
             x,
             y
-        });
+            });
 
         return textures.size()-1;
       }
