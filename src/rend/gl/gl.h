@@ -1,4 +1,5 @@
 #pragma once
+#include <filesystem>
 #include <new>
 #include <cstdint>
 #include <iostream>
@@ -84,7 +85,7 @@ namespace WL_engine::rend::gl {
         rend::vec2<int64_t> pos = {0, 0};
         rend::vec2<int64_t> size = {10, 10}; 
         int64_t texture_id;
-        rend::vec4<int64_t> uv;
+        rend::vec2<int64_t> uv;
       };
       std::vector<texture> textures;
       std::array<std::vector<std::variant<_solid_rect, _textured_obj>>, WL_ZORDS> objects;
@@ -92,7 +93,7 @@ namespace WL_engine::rend::gl {
         GLuint id = 0;
         GLint status = 0;
       };
-
+      vec2<int64_t> canvas_size = {0, 0};
       GLuint rect_vao = -1, rect_vbo = -1;
       GLuint text_vao = -1, text_vbo = -1;
       shader_pack create_shader(const char* src, GLenum type) {
@@ -206,7 +207,7 @@ namespace WL_engine::rend::gl {
             (void*)(4 * sizeof(float)) // skip x y u v
             );
       }
-
+      void set_canvasSize(vec2<int64_t> size) {canvas_size = size;}
       int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
         if (x <= 0 || y <= 0 || !data) throw std::runtime_error("Texture bad arg");
         GLint internal = 0;
@@ -264,21 +265,139 @@ namespace WL_engine::rend::gl {
         if (layer >= WL_ZORDS) return;
         objects[layer].push_back(_solid_rect{pos, size, col});
       }
-      void schedule_textured(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, int64_t texture_id, rend::vec4<int64_t> uvs) {
+      void schedule_textured(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, int64_t texture_id, rend::vec2<int64_t> uvs) {
         if (layer >= WL_ZORDS) return;
         objects[layer].push_back(_textured_obj{pos, size, texture_id, uvs});
       }
       void draw() {
+        if (canvas_size[0] <= 0 || canvas_size[1] <= 0) throw std::runtime_error("GL REND BAD CANVASSIZE");
+        auto uv = [](vec2<int64_t> pos, vec2<int64_t> size) {
+          return vec2<float>{
+            (float)pos[0] / (float)size[0],
+              (float)pos[1] / (float)size[1]
+          };
+        };
+
+        auto ndc = [](vec2<int64_t> pos, vec2<int64_t> size) {
+          return vec2{(static_cast<float>(pos[0]) / size[0]) * 2.0f - 1.0f, 1.0f - (static_cast<float>(pos[1]) / size[1]) * 2.0f};
+        };
+
         struct solid_vertex {
           float x, y;
           float r, g, b, a;
         };
-        std::vector<solid_vertex> vertices_d;
+        struct compiled_textured {
+          int64_t id;
+          vec4<vec2<float>> uvs;
+          vec2<int64_t> pos;
+          vec2<int64_t> size;
+        };
+        struct textured_vertex {
+          float x,y;
+          float u,v;
+          float r, g, b, a;
+        };
         for (auto& layer : objects) {
+          std::vector<solid_vertex> vertices_d;
+          std::vector<compiled_textured> comp_d;
+          uint64_t rectctn = 0;
+
           for (auto& entry : layer) {
             if (std::holds_alternative<_solid_rect>(entry)) {
+              rectctn++;
+            } else {
+              // compile the textured obj 
+              //
+              auto cmpd = std::get<_textured_obj>(entry);
+              texture tex;
+              try {
+                tex = textures.at(cmpd.texture_id);
+              } catch (std::exception& e) {
+                throw;
+              }
+              vec2<int64_t> texv = vec2{tex.x, tex.y};
+              auto aa = uv(cmpd.uv, texv);
+              auto ab = uv({cmpd.pos[0] + cmpd.size[0], cmpd.pos[1]}, texv);
+              auto ac = uv({cmpd.pos[0], cmpd.pos[1] + cmpd.size[1]}, texv);
+              auto ad = uv(cmpd.pos + cmpd.size, texv);
+              comp_d.push_back(compiled_textured{cmpd.texture_id, {aa, ab, ac, ad}, cmpd.pos, cmpd.size});
+            }
+          }
+          vertices_d.reserve(rectctn*6);
+          for (auto& entry : layer) {
+            // iterate over normal rects
+            if (std::holds_alternative<_solid_rect>(entry)) {
               auto rect = std::get<_solid_rect>(entry);
-            }// otherwise its computed later;
+              auto a = ndc(rect.pos, canvas_size);
+              auto b = ndc(
+                  {rect.pos[0] + rect.size[0], rect.pos[1]},
+                  canvas_size
+                  );
+              auto c = ndc(
+                  {rect.pos[0], rect.pos[1] + rect.size[1]},
+                  canvas_size
+                  );
+              auto d = ndc(rect.pos + rect.size, canvas_size);
+
+              const auto& color = rect.color;
+
+              // First triangle.
+              vertices_d.push_back({
+                  a[0], a[1],
+                  color[0], color[1], color[2], color[3]
+                  });
+
+              vertices_d.push_back({
+                  b[0], b[1],
+                  color[0], color[1], color[2], color[3]
+                  });
+
+              vertices_d.push_back({
+                  c[0], c[1],
+                  color[0], color[1], color[2], color[3]
+                  });
+
+              // Second triangle.
+              vertices_d.push_back({
+                  b[0], b[1],
+                  color[0], color[1], color[2], color[3]
+                  });
+
+              vertices_d.push_back({
+                  d[0], d[1],
+                  color[0], color[1], color[2], color[3]
+                  });
+
+              vertices_d.push_back({
+                  c[0], c[1],
+                  color[0], color[1], color[2], color[3]
+                  });
+            }
+          }
+          if (!vertices_d.empty()) {
+            // draw
+          }
+          if (!comp_d.empty()) {
+            std::vector<textured_vertex> tex_d;
+            // reserve
+            tex_d.reserve(comp_d.size()*6);
+            // prepare
+            for (auto& el : comp_d) {
+              auto a = ndc(el.pos, canvas_size);
+              auto b = ndc(
+                  {el.pos[0] + el.size[0], el.pos[1]},
+                  canvas_size
+                  );
+              auto c = ndc(
+                  {el.pos[0], el.pos[1] + el.size[1]},
+                  canvas_size
+                  );
+              auto d = ndc(el.pos + el.size, canvas_size);
+
+              const auto& color = {1.0f, 1.0f, 1.0f, 1.0f};
+
+
+            }
           }
         }
       }
