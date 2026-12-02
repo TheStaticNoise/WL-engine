@@ -1,5 +1,6 @@
 #pragma once
 #include <new>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
@@ -7,9 +8,13 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <exception>
+#ifndef WL_ZORDS
+#define WL_ZORDS 16
+#endif
+
 
 namespace WL_engine::rend::gl {
-  const char* WL_simpleVertex = 
+  static const char* WL_simpleVertex = 
     "#version 330 core\n"
     "layout (location = 0) in vec2 posData;\n"
     "layout (location = 1) in vec4 Coldata;\n"
@@ -18,14 +23,14 @@ namespace WL_engine::rend::gl {
     " gl_Position=vec4(posData, 0.0, 1.0);\n"
     " col = Coldata;\n"
     "}";
-  const char* WL_simpleFragment = 
+  static const char* WL_simpleFragment = 
     "#version 330 core\n"
     "in vec4 col;\n"
     "out vec4 FragColor;\n"
     "void main() {\n"
     " FragColor = col;\n"
     "}";
-  const char* WL_TextureVertex = 
+  static const char* WL_TextureVertex = 
     "#version 330 core\n"
     "layout (location = 0) in vec2 position;\n"
     "layout (location = 1) in vec2 texCoord;\n"
@@ -37,7 +42,7 @@ namespace WL_engine::rend::gl {
     " uv = texCoord;\n"
     " filter = col;\n"
     "}";
-  const char* WL_TextureFragment =
+  const char* WL_TextFragment =
     "#version 330 core\n"
     "in vec2 uv;\n"
     "in vec4 filter;\n"
@@ -46,6 +51,15 @@ namespace WL_engine::rend::gl {
     "void main() {\n"
     " float alpha = texture(atlas, uv).r;\n"
     " color = vec4(filter.rgb, filter.a * alpha);\n"
+    "}";
+  const char* WL_TextureFragment =
+    "#version 330 core\n"
+    "in vec2 uv;\n"
+    "in vec4 filter;\n"
+    "out vec4 color;\n"
+    "uniform sampler2D atlas;\n"
+    "void main() {\n"
+    " color = texture(atlas, uv) * filter;\n"
     "}";
   class Instance {
     private: 
@@ -61,6 +75,8 @@ namespace WL_engine::rend::gl {
         GLint status = 0;
       };
 
+      GLuint rect_vao = -1, rect_vbo = -1;
+      GLuint text_vao = -1, text_vbo = -1;
       shader_pack create_shader(const char* src, GLenum type) {
         shader_pack pack{};
         pack.id = glCreateShader(type);
@@ -84,34 +100,93 @@ namespace WL_engine::rend::gl {
 
           glAttachShader(program, vertex.id);
           glAttachShader(program, fragment.id);
-          
+
           glLinkProgram(program);
 
-          GLint success;
+          GLint success = GL_FALSE;
           glGetProgramiv(program, GL_LINK_STATUS, &success);
 
           char log[512]{};
           if (!success) {
             glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-            std::cerr << "Shader compilation failed:\n" << log << '\n';
+            std::cerr << "Shader linking failed:\n" << log << '\n';
             throw std::runtime_error("GL PROGRAM compile err");
           }
           return program;
         };
-        try {
-          auto rect1 = create_shader(WL_simpleVertex, GL_VERTEX_SHADER);
-          check_shader(rect1);
-          auto rect2 = create_shader(WL_simpleFragment, GL_FRAGMENT_SHADER);
-          check_shader(rect2);
-          auto text1 = create_shader(WL_TextureVertex, GL_VERTEX_SHADER);
-          check_shader(text1);
-          auto text2 = create_shader(WL_TextureFragment, GL_FRAGMENT_SHADER);
-          check_shader(text2);
-          rectsh = CompileApp(rect1, rect2);
-          textsh = CompileApp(text1, text2);
-        } catch (std::exception& e) {
-          throw e;
-        }
+        auto cleanup = [](shader_pack vertex, shader_pack fragment) {
+          glDeleteShader(vertex.id);
+          glDeleteShader(fragment.id);
+        };
+
+        auto rect1 = create_shader(WL_simpleVertex, GL_VERTEX_SHADER);
+        check_shader(rect1);
+        auto rect2 = create_shader(WL_simpleFragment, GL_FRAGMENT_SHADER);
+        check_shader(rect2);
+        auto text1 = create_shader(WL_TextureVertex, GL_VERTEX_SHADER);
+        check_shader(text1);
+        auto text2 = create_shader(WL_TextFragment, GL_FRAGMENT_SHADER);
+        auto text3 = create_shader(WL_TextureFragment, GL_FRAGMENT_SHADER);
+
+        check_shader(text2);
+        rectsh = CompileApp(rect1, rect2);
+        textsh = CompileApp(text1, text2);
+        texsh = CompileApp(text1, text3);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glGenVertexArrays(1, &rect_vao);
+        glGenBuffers(1, &rect_vbo);
+        glBindVertexArray(rect_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, rect_vbo);
+        glVertexAttribPointer(
+            0,                  // location
+            2,                  // x, y
+            GL_FLOAT,
+            GL_FALSE,
+            6 * sizeof(float),  // stride
+            (void*)0             // offset
+            );
+        glEnableVertexAttribArray(0);
+
+        glVertexAttribPointer(
+            1,                  // location
+            4,                  // r,g,b,a
+            GL_FLOAT,
+            GL_FALSE,
+            6 * sizeof(float),
+            (void*)(2 * sizeof(float))
+            );
+        glEnableVertexAttribArray(1);
+        glGenVertexArrays(1, &text_vao);
+        glGenBuffers(1, &text_vbo);
+        glBindVertexArray(text_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, text_vbo);
+        glVertexAttribPointer(
+            0,                  // Shader location 0
+            2,                  // Read 2 floats
+            GL_FLOAT,
+            GL_FALSE,
+            8 * sizeof(float),  // Skip to next vertex
+            (void*)0            // Start at x
+            );
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(
+            1,                         // Shader location 1
+            2,                         // Read 2 floats
+            GL_FLOAT,
+            GL_FALSE,
+            8 * sizeof(float),         // Same vertex stride
+            (void*)(2 * sizeof(float)) // Skip x and y
+            );
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(
+            2,                         // Shader location 2
+            4,                         // Read 4 floats
+            GL_FLOAT,
+            GL_FALSE,
+            8 * sizeof(float),         // Same vertex stride
+            (void*)(4 * sizeof(float)) // skip x y u v
+            );
       }
 
       enum class texture_format {
@@ -122,9 +197,10 @@ namespace WL_engine::rend::gl {
       };
 
       int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
+        if (x <= 0 || y <= 0 || !data) throw std::runtime_error("Texture bad arg");
         GLint internal = 0;
         GLenum format_ac = 0;
-        GLuint text;
+        GLuint text = 0;
         switch (format) {
           case texture_format::r8:
             internal = GL_R8;
@@ -171,9 +247,9 @@ namespace WL_engine::rend::gl {
             x,
             y
             });
-
         return textures.size()-1;
       }
+      void schedule_rect() {}
   };
 }
 

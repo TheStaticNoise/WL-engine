@@ -1,5 +1,6 @@
 #pragma once
 #include <iostream>
+#include <stdexcept>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include "gl/gl.h"
@@ -18,13 +19,21 @@ namespace WL_engine {
         gl::Instance* glWorker = nullptr;
         render_backend rend;
         void init_gl() {
-          glWorker = new gl::Instance;
-          glWorker->; 
+          glWorker = new gl::Instance; 
         }
       public:
-
-        int InitRender() {
-          return glfwInit();
+        Instance(render_backend back) {
+          if (!glfwInit()) throw std::runtime_error("GLFW INIT ERR");
+          switch (back) {
+            case render_backend::NONE:
+              init_gl();
+              break;
+            case render_backend::OPENGL:
+              init_gl();
+              break;
+            default:
+              throw std::runtime_error("REND INIT ERR");
+          }
         }
 
         int create_window(graph::window_config cfg) {
