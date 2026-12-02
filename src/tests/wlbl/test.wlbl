@@ -1,0 +1,8 @@
+define wl_render: render
+define wl_loader: loader
+define wl_map: map
+
+render.set(wl_2d);
+loader.from_list(wl_any, "foo");
+map.sprite("player", loader["player.png"], vec2(0, 0));
+

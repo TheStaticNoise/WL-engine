@@ -6,7 +6,7 @@
 #include <vector>
 #include <iostream>
 #include <cstdint>
-
+#include "../rend/vecx.h"
 namespace WL_engine::lexer {
   enum class kind_t: uint16_t {
     lex_tok,
@@ -72,23 +72,33 @@ namespace WL_engine::lexer {
     auto backward = [](ssize_t& i, ssize_t n) {i-=n; return;};
     auto lookup = [](char ptarget) {return classify_table[ptarget];};
     auto transform = [](ClassifyType x, uint16_t mutationHead) {return (mutationHead & (uint16_t{1} << static_cast<uint8_t>(x))) != 0;};    
+    
     std::array<uint16_t, 10> headers = { 
       //     None, Dot, IdentifierChar, Number, Special, Space, Quote, DQuotes, Ignore, Newline
         0, 
         1 << static_cast<uint16_t>(ClassifyType::Number),
-        1 << static_cast<uint16_t>(ClassifyType::Number),
-        
-      
+        (1 << static_cast<uint16_t>(ClassifyType::Number)) | (1 << static_cast<uint16_t>(ClassifyType::IdentifierChar)),
+        1 << static_cast<uint16_t>(ClassifyType::Number) | (1 << static_cast<uint16_t>(ClassifyType::Dot)),
+        1 << static_cast<uint16_t>(ClassifyType::Special),
+        0,
+        0,
+        0,
+        0,
+        0
       };
     ClassifyType x = ClassifyType::None, y = ClassifyType::None;
+    std::string collector;
+    WL_engine::rend::vec2<int64_t> span = {0, 0};
     for (ssize_t i = 0; i < source.size(); i++) {
       auto c = peek(i);
       y = lookup(c);
       if (c == '\0') break;
       // load mutation head
-      uint16_t head;
-      
-      if (transform)
+      uint16_t head = headers[static_cast<ssize_t>(x)];
+      if (!transform) {
+        // not able to transform
+        if 
+      }
       consume(i);
     }
     return file;

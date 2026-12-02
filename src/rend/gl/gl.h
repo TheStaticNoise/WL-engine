@@ -3,15 +3,20 @@
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
+#include <sys/types.h>
 #include <vector>
+#include <array>
+#include "../vecx.h"
 #include "../../../external/glad/include/glad/gl.h"
+#include <variant>
+#include "../format.h"
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <exception>
+
 #ifndef WL_ZORDS
 #define WL_ZORDS 16
 #endif
-
 
 namespace WL_engine::rend::gl {
   static const char* WL_simpleVertex = 
@@ -61,15 +66,28 @@ namespace WL_engine::rend::gl {
     "void main() {\n"
     " color = texture(atlas, uv) * filter;\n"
     "}";
+
   class Instance {
     private: 
-      GLuint textsh = 0, rectsh = 0;
+      GLuint textsh = 0, rectsh = 0, texsh = 0;
       struct texture {
         GLuint id;
         int64_t x;
         int64_t y;
       };
+      struct _solid_rect {
+        rend::vec2<int64_t> pos = {0, 0};
+        rend::vec2<int64_t> size = {10, 10}; 
+        rend::vec4<float> color = {1.0f, 1.0f, 1.0f, 1.0f};
+      };
+      struct _textured_obj {
+        rend::vec2<int64_t> pos = {0, 0};
+        rend::vec2<int64_t> size = {10, 10}; 
+        int64_t texture_id;
+        rend::vec4<int64_t> uv;
+      };
       std::vector<texture> textures;
+      std::array<std::vector<std::variant<_solid_rect, _textured_obj>>, WL_ZORDS> objects;
       struct shader_pack {
         GLuint id = 0;
         GLint status = 0;
@@ -189,13 +207,6 @@ namespace WL_engine::rend::gl {
             );
       }
 
-      enum class texture_format {
-        r8,
-        rg8,
-        rgb8,
-        rgba8,
-      };
-
       int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
         if (x <= 0 || y <= 0 || !data) throw std::runtime_error("Texture bad arg");
         GLint internal = 0;
@@ -249,7 +260,28 @@ namespace WL_engine::rend::gl {
             });
         return textures.size()-1;
       }
-      void schedule_rect() {}
+      void schedule_solidrect(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, rend::vec4<float> col) {
+        if (layer >= WL_ZORDS) return;
+        objects[layer].push_back(_solid_rect{pos, size, col});
+      }
+      void schedule_textured(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, int64_t texture_id, rend::vec4<int64_t> uvs) {
+        if (layer >= WL_ZORDS) return;
+        objects[layer].push_back(_textured_obj{pos, size, texture_id, uvs});
+      }
+      void draw() {
+        struct solid_vertex {
+          float x, y;
+          float r, g, b, a;
+        };
+        std::vector<solid_vertex> vertices_d;
+        for (auto& layer : objects) {
+          for (auto& entry : layer) {
+            if (std::holds_alternative<_solid_rect>(entry)) {
+              auto rect = std::get<_solid_rect>(entry);
+            }// otherwise its computed later;
+          }
+        }
+      }
   };
 }
 
