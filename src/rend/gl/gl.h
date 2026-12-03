@@ -316,10 +316,10 @@ namespace WL_engine::rend::gl {
                 throw;
               }
               vec2<int64_t> texv = vec2{tex.x, tex.y};
-              auto aa = uv(cmpd.uv, texv);
-              auto ab = uv({cmpd.pos[0] + cmpd.size[0], cmpd.pos[1]}, texv);
-              auto ac = uv({cmpd.pos[0], cmpd.pos[1] + cmpd.size[1]}, texv);
-              auto ad = uv(cmpd.pos + cmpd.size, texv);
+              float aa = uv(cmpd.uv, texv);
+              float ab = uv({cmpd.pos[0] + cmpd.size[0], cmpd.pos[1]}, texv);
+              float ac = uv({cmpd.pos[0], cmpd.pos[1] + cmpd.size[1]}, texv);
+              float ad = uv(cmpd.pos + cmpd.size, texv);
               comp_d.push_back(compiled_textured{cmpd.texture_id, {aa, ab, ac, ad}, cmpd.pos, cmpd.size});
             }
           }
@@ -394,9 +394,13 @@ namespace WL_engine::rend::gl {
                   );
               auto d = ndc(el.pos + el.size, canvas_size);
 
-              const auto& color = {1.0f, 1.0f, 1.0f, 1.0f};
-
-
+              // x y u v r g b a
+              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[0][0], el.uvs[0][1], 1.0f, 1.0f, 1.0f, 1.0f});
+              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[1][0], el.uvs[1][1], 1.0f, 1.0f, 1.0f, 1.0f});
+              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[2][0], el.uvs[2][1], 1.0f, 1.0f, 1.0f, 1.0f});
+              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[1][0], el.uvs[1][1], 1.0f, 1.0f, 1.0f, 1.0f});
+              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[3][0], el.uvs[3][1], 1.0f, 1.0f, 1.0f, 1.0f});
+              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[2][0], el.uvs[2][1], 1.0f, 1.0f, 1.0f, 1.0f});
             }
           }
         }
