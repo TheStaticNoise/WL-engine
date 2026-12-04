@@ -1,3 +1,5 @@
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -7,13 +9,9 @@
 #include <sys/epoll.h>
 #include <cstring>  // for strlen
 #include "../connect/pipe.h"
+#include "../rend/rend.h"
 
 namespace WL_engine {
-  struct config {
-    uint64_t minram = 0;
-    uint64_t fps_scope = 0;
-    uint64_t frame = 0;
-  };
   enum class type: uint8_t {loader, runtime}; // depends on type, if loader then don't restart, othervise restart
 
   struct execve_template {
@@ -23,24 +21,24 @@ namespace WL_engine {
     type role;
   };
   int spawn_app(execve_template exec, FFI::port port) {
-      pid_t pid = fork();
+    pid_t pid = fork();
 
-      if (pid < 0) {
-        std::cerr << "fork err\n";
-        return -1;
+    if (pid < 0) {
+      std::cerr << "fork err\n";
+      return -1;
+    }
+    if (pid == 0) {
+      // child
+      if (FFI::is_err(port)) {
+        return -2;
       }
-      if (pid == 0) {
-        // child
-        if (FFI::is_err(port)) {
-          return -2;
-        }
-        FFI::bind(port);
-        execvpe(exec.path, exec.argv, exec.envp);
-        _exit(127);
-      }
-      return 0;
+      FFI::bind(port);
+      execvpe(exec.path, exec.argv, exec.envp);
+      _exit(127);
+    }
+    return 0;
   }
-  int begin(config cfg, std::vector<execve_template> childs) {
+  int begin(std::vector<execve_template> childs) {
     struct child_instance {
       FFI::port port;
       execve_template data;
@@ -59,9 +57,6 @@ namespace WL_engine {
 }
 
 int main(int argc, char* argv[], char* envp[]) {
-  WL_engine::config cfg = {
-    0, 0, 0
-  }; 
   std::vector<WL_engine::execve_template> children;
   char* python_argv[] = {
     (char*)"python3",
@@ -74,6 +69,16 @@ int main(int argc, char* argv[], char* envp[]) {
       envp,
       WL_engine::type::runtime
       });
-  WL_engine::begin(cfg, children);
+  WL_engine::begin(children);
+  WL_engine::rend::Instance render(WL_engine::rend::render_backend::OPENGL, {});
+  auto tex_id = render.load_img("src/test_assets/placeholder.png");
+  while (!render.should_close()) {
+    render.clear();
+    render.drawSolidRect(0, {10, 10}, {100, 100}, {1.0f, 1.0f, 1.0f, 1.0f});
+    render.schedule_textured(0, {10, 120}, {100, 100}, tex_id, {0, 0, 64, 64});
+    render.draw();
+    render.swap();
+    glfwWaitEventsTimeout(0.1);
+  } 
   return 0;
 }

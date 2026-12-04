@@ -1,9 +1,11 @@
 #pragma once
+
 #include <iostream>
 #include <stdexcept>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include "gl/gl.h"
+#include "img.h"
 #include <cstdint>
 #include <optional>
 #include "vecx.h"
@@ -20,25 +22,20 @@ namespace WL_engine {
       private:
         GLFWwindow* window;
         gl::Instance* glWorker = nullptr;
+        struct windata {
+          int64_t x, y, fx, fy;
+        };
+        windata data = {
+          .x = 0,
+          .y = 0,
+          .fx = 0,
+          .fy = 0
+        };
         render_backend rend;
         void init_gl() {
           glWorker = new gl::Instance; 
         }
       public:
-        Instance(render_backend back) {
-          if (!glfwInit()) throw std::runtime_error("GLFW INIT ERR");
-          switch (back) {
-            case render_backend::NONE:
-              init_gl();
-              break;
-            case render_backend::OPENGL:
-              init_gl();
-              break;
-            default:
-              throw std::runtime_error("REND INIT ERR");
-          }
-        }
-
         int create_window(graph::window_config cfg) {
           window = graph::create_window(cfg);
           if (!window) {
@@ -48,6 +45,33 @@ namespace WL_engine {
           glfwMakeContextCurrent(window);
           return 0;
         }
+
+        inline bool should_close() {
+          return glfwWindowShouldClose(window);
+        }
+        static void resize_callback(GLFWwindow* windowdata) {
+          return;
+        }
+        Instance(render_backend back, graph::window_config cfg) {
+          if (!glfwInit()) throw std::runtime_error("GLFW INIT ERR");
+          if (create_window(cfg)) throw std::runtime_error("GLFW WINDOW ERR");
+          int x, y;
+          glfwMakeContextCurrent(window);
+          glfwGetFramebufferSize(window, &x, &y);
+          //glViewport(0, 0, x, y);
+          glfwSetWindowUserPointer(window, &data);
+          switch (back) {
+            case render_backend::NONE:
+            case render_backend::OPENGL:
+              init_gl();
+              glWorker->set_canvasSize({x, y});
+              glViewport(0, 0, x, y);
+              break;
+            default:
+              throw std::runtime_error("REND INIT ERR");
+          }
+        }
+
         void set_backend(render_backend render) {
           rend = render;
         }
@@ -63,7 +87,18 @@ namespace WL_engine {
           }
         }
 
-        int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format); 
+        int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
+            switch (rend) {
+            case render_backend::NONE:
+              return -1;
+            case render_backend::OPENGL: 
+              return glWorker->uploadTexture(data, x, y, format);
+              break;
+            default: 
+              return -1;
+          }
+
+        } 
         void drawSolidRect(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, rend::vec4<float> col) {
           switch (rend) {
             case render_backend::OPENGL:
@@ -83,9 +118,10 @@ namespace WL_engine {
           }
         }
         void draw() {
+          glfwMakeContextCurrent(window);
           switch (rend) {
             case render_backend::OPENGL:
-              glWorker->schedule_textured(layer, pos, size, texture_id, uvs);
+              glWorker->draw();
               return;
             default: 
               return;
@@ -94,11 +130,20 @@ namespace WL_engine {
         void clear() {
           switch (rend) {
             case render_backend::OPENGL:
-              glWorker->schedule_textured(layer, pos, size, texture_id, uvs);
+              glWorker->clear_obj();
               return;
             default: 
               return;
           }
+        }
+        int64_t load_img(std::string path) {
+          WL_engine::image::Image img(path);
+          auto x = img.get_data();
+          auto y = img.size();
+          return uploadTexture(x, y[0], y[1], texture_format::rgba8);
+        }
+        void swap() {
+          glfwSwapBuffers(window);
         }
     };
   }

@@ -34,6 +34,10 @@ namespace WL_engine {
           return *this;
         }
       };
+    template<typename T>
+    std::ostream& operator<<(std::ostream& os, const vec2<T>& v) {
+      return os << "(" << v[0] << ", " << v[1] << ")";
+    }
     template <typename T>
       struct vec4 {
         T internal_list[4]{};
@@ -41,9 +45,7 @@ namespace WL_engine {
         vec4(T a, T b, T c, T d) {internal_list[0] = a; internal_list[1] = b; internal_list[2] = c; internal_list[3] = d;}
         T& operator[] (uint64_t i) {
           if (i > 3) {
-            std::cerr << "[rg.rend] bad vec4 access! dump: " << internal_list[0] << " : " <<
-              internal_list[1] << " : " << internal_list[2] << ":" << internal_list[3] <<
-              "! index: " << i << "\n[regraph]> Aborting...\n";
+            std::cerr << "[rg.rend] bad vec4 access! dump: " << internal_list[0] << " : " << internal_list[1] << " : " << internal_list[2] << ":" << internal_list[3] << "! index: " << i << "\n[regraph]> Aborting...\n";
             std::abort();
           }
           return internal_list[i];

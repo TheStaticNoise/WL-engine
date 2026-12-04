@@ -1,5 +1,5 @@
 #pragma once
-
+#define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <string>
 #include <cstdint>
@@ -15,7 +15,7 @@ namespace WL_engine::rend::graph {
     int refresh_rate = GLFW_DONT_CARE;
   };
   struct window_config {
-    uint64_t height, width;
+    uint64_t height = 400, width = 800;
     std::string handle;
     window_properties hints;
   };

@@ -85,7 +85,7 @@ namespace WL_engine::rend::gl {
         rend::vec2<int64_t> pos = {0, 0};
         rend::vec2<int64_t> size = {10, 10}; 
         int64_t texture_id;
-        rend::vec2<int64_t> uv;
+        rend::vec4<int64_t> uv;
       };
       std::vector<texture> textures;
       std::array<std::vector<std::variant<_solid_rect, _textured_obj>>, WL_ZORDS> objects;
@@ -206,6 +206,7 @@ namespace WL_engine::rend::gl {
             8 * sizeof(float),         // Same vertex stride
             (void*)(4 * sizeof(float)) // skip x y u v
             );
+        glEnableVertexAttribArray(2);
       }
       void set_canvasSize(vec2<int64_t> size) {canvas_size = size;}
       int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
@@ -265,9 +266,14 @@ namespace WL_engine::rend::gl {
         if (layer >= WL_ZORDS) return;
         objects[layer].push_back(_solid_rect{pos, size, col});
       }
-      void schedule_textured(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, int64_t texture_id, rend::vec2<int64_t> uvs) {
+      void schedule_textured(ssize_t layer, rend::vec2<int64_t> pos, rend::vec2<int64_t> size, int64_t texture_id, rend::vec4<int64_t> uvs) {
         if (layer >= WL_ZORDS) return;
         objects[layer].push_back(_textured_obj{pos, size, texture_id, uvs});
+      }
+      void clear_obj() {
+        for (auto& layer : objects) {
+          layer.clear();
+        }
       }
       void draw() {
         if (canvas_size[0] <= 0 || canvas_size[1] <= 0) throw std::runtime_error("GL REND BAD CANVASSIZE");
@@ -316,11 +322,19 @@ namespace WL_engine::rend::gl {
                 throw;
               }
               vec2<int64_t> texv = vec2{tex.x, tex.y};
-              float aa = uv(cmpd.uv, texv);
-              float ab = uv({cmpd.pos[0] + cmpd.size[0], cmpd.pos[1]}, texv);
-              float ac = uv({cmpd.pos[0], cmpd.pos[1] + cmpd.size[1]}, texv);
-              float ad = uv(cmpd.pos + cmpd.size, texv);
-              comp_d.push_back(compiled_textured{cmpd.texture_id, {aa, ab, ac, ad}, cmpd.pos, cmpd.size});
+              auto aa = uv({cmpd.uv[0], cmpd.uv[1]}, texv);
+              auto ab = uv({cmpd.uv[0] + cmpd.uv[2], cmpd.uv[1]}, texv);
+              auto ac = uv({cmpd.uv[0], cmpd.uv[1] + cmpd.uv[3]}, texv);
+              auto ad = uv({
+                  cmpd.uv[0] + cmpd.uv[2],
+                  cmpd.uv[1] + cmpd.uv[3]
+                  }, texv);
+              comp_d.push_back({
+                  tex.id,
+                  {aa, ab, ac, ad},
+                  cmpd.pos,
+                  cmpd.size
+                  });
             }
           }
           vertices_d.reserve(rectctn*6);
@@ -376,35 +390,74 @@ namespace WL_engine::rend::gl {
           }
           if (!vertices_d.empty()) {
             // draw
-          }
-          if (!comp_d.empty()) {
-            std::vector<textured_vertex> tex_d;
-            // reserve
-            tex_d.reserve(comp_d.size()*6);
-            // prepare
-            for (auto& el : comp_d) {
-              auto a = ndc(el.pos, canvas_size);
-              auto b = ndc(
-                  {el.pos[0] + el.size[0], el.pos[1]},
-                  canvas_size
-                  );
-              auto c = ndc(
-                  {el.pos[0], el.pos[1] + el.size[1]},
-                  canvas_size
-                  );
-              auto d = ndc(el.pos + el.size, canvas_size);
+            glUseProgram(rectsh);
+            glBindVertexArray(rect_vao);
+            glBindBuffer(GL_ARRAY_BUFFER, rect_vbo);
 
-              // x y u v r g b a
-              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[0][0], el.uvs[0][1], 1.0f, 1.0f, 1.0f, 1.0f});
-              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[1][0], el.uvs[1][1], 1.0f, 1.0f, 1.0f, 1.0f});
-              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[2][0], el.uvs[2][1], 1.0f, 1.0f, 1.0f, 1.0f});
-              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[1][0], el.uvs[1][1], 1.0f, 1.0f, 1.0f, 1.0f});
-              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[3][0], el.uvs[3][1], 1.0f, 1.0f, 1.0f, 1.0f});
-              tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[2][0], el.uvs[2][1], 1.0f, 1.0f, 1.0f, 1.0f});
+            glBufferData(
+                GL_ARRAY_BUFFER,
+                vertices_d.size() * sizeof(solid_vertex),
+                vertices_d.data(),
+                GL_DYNAMIC_DRAW
+                );
+
+            glDrawArrays(
+                GL_TRIANGLES,
+                0,
+                static_cast<GLsizei>(vertices_d.size())
+                );          }
+            if (!comp_d.empty()) {
+              std::vector<textured_vertex> tex_d;
+              // reserve
+              tex_d.reserve(6); // 6 vertices
+                                // prepare
+              for (auto& el : comp_d) {
+                auto a = ndc(el.pos, canvas_size);
+                auto b = ndc(
+                    {el.pos[0] + el.size[0], el.pos[1]},
+                    canvas_size
+                    );
+                auto c = ndc(
+                    {el.pos[0], el.pos[1] + el.size[1]},
+                    canvas_size
+                    );
+                auto d = ndc(el.pos + el.size, canvas_size);
+
+                // x y u v r g b a
+                tex_d.push_back(textured_vertex{a[0], a[1], el.uvs[0][0], el.uvs[0][1], 1.0f, 1.0f, 1.0f, 1.0f});
+                tex_d.push_back(textured_vertex{b[0], b[1], el.uvs[1][0], el.uvs[1][1], 1.0f, 1.0f, 1.0f, 1.0f});
+                tex_d.push_back(textured_vertex{c[0], c[1], el.uvs[2][0], el.uvs[2][1], 1.0f, 1.0f, 1.0f, 1.0f});
+                tex_d.push_back(textured_vertex{b[0], b[1], el.uvs[1][0], el.uvs[1][1], 1.0f, 1.0f, 1.0f, 1.0f});
+                tex_d.push_back(textured_vertex{d[0], d[1], el.uvs[3][0], el.uvs[3][1], 1.0f, 1.0f, 1.0f, 1.0f});
+                tex_d.push_back(textured_vertex{c[0], c[1], el.uvs[2][0], el.uvs[2][1], 1.0f, 1.0f, 1.0f, 1.0f});
+                glUseProgram(texsh);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, el.id);
+
+                glBindVertexArray(text_vao);
+                glBindBuffer(GL_ARRAY_BUFFER, text_vbo);
+                glBufferData(
+                    GL_ARRAY_BUFFER,
+                    static_cast<GLsizeiptr>(
+                      tex_d.size() * sizeof(textured_vertex)
+                      ),
+                    tex_d.data(),
+                    GL_DYNAMIC_DRAW
+                    );
+
+                glDrawArrays(
+                    GL_TRIANGLES,
+                    0,
+                    static_cast<GLsizei>(tex_d.size())
+                    );
+                tex_d.clear();
+              }
+              glBindVertexArray(0);
+              glUseProgram(0);
             }
-          }
         }
       }
   };
 }
+
 

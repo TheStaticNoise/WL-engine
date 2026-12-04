@@ -14,12 +14,30 @@ namespace WL_engine::wlbl {
     semicol, 
     dcol,
     col,
+    any,
+    _2d,
+    _3d,
+    vec2,
+    vec4,
+    lparen,
+    rparen, 
   };
   constexpr static auto to_i32 = [](token_t tok) {return static_cast<int32_t>(tok);};
   static std::unordered_map<std::string, int32_t> vocab = {
     {"declare", to_i32(token_t::declare)},
-    {},
-    {},
-    {}
-  }
+    {"wl_render", to_i32(token_t::render)},
+    {"wl_loader", to_i32(token_t::loader)},
+    {"wl_map", to_i32(token_t::map)},
+    {"any", to_i32(token_t::any)},
+    {";", to_i32(token_t::semicol)},
+    {",", to_i32(token_t::col)},
+    {":", to_i32(token_t::dcol)},
+    {".", to_i32(token_t::dot)},
+    {"WL_2D", to_i32(token_t::_2d)},
+    {"WL_3D", to_i32(token_t::_3d)},
+    {"vec2", to_i32(token_t::vec2)},
+    {"vec4", to_i32(token_t::vec4)},
+    {"(", to_i32(token_t::lparen)},
+    {")", to_i32(token_t::rparen)},
+  };
 }
