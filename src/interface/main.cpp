@@ -1,3 +1,4 @@
+#include <filesystem>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 #include <iostream>
@@ -10,7 +11,9 @@
 #include <cstring>  // for strlen
 #include "../connect/pipe.h"
 #include "../rend/rend.h"
+#include <cctype>
 
+// Engine's entry point
 namespace WL_engine {
   enum class type: uint8_t {loader, runtime}; // depends on type, if loader then don't restart, othervise restart
 
@@ -58,24 +61,79 @@ namespace WL_engine {
 
 int main(int argc, char* argv[], char* envp[]) {
   std::vector<WL_engine::execve_template> children;
-  char* python_argv[] = {
-    (char*)"python3",
-    (char*)"src.py",
-    nullptr
-  };
-  children.push_back(WL_engine::execve_template{
-      "python3", 
-      python_argv,
-      envp,
-      WL_engine::type::runtime
-      });
+  namespace fs = std::filesystem;
+  // look around, aren't you missing something important
+  if (!fs::is_regular_file(fs::current_path() / "wlengine.load")) {
+    std::cerr << 
+      "cannot find the loader file (wlengine.load), please create one and " 
+      "populate it\n"
+      "example: \n"
+      "python3 startup.py loader\n"
+      "! warning: the parser parses based on whitespaces, so\n"
+      "! the format used expects you to just type a command, but for executing files, without ./\n(P.S. at the end of line, "
+      "you write either 'loader' or 'runtime' to indicate the role of the command)\n";
+    return -1;
+  }
+  std::fstream file;
+  file.open(fs::current_path() / "wlengine.load", std::ios::in);
+  if (!file.is_open()) {
+    std::cerr <<
+      "error opening file!\n";
+    return -1;
+  }
+  std::string line; 
+  while (std::getline(file, line)) {
+    // Process each line
+    std::cout << line << '\n';
+    std::vector<std::string> words;
+    std::string temp;
+    if (line.empty()) continue;
+    for (char c : line) {
+      if (isspace(c)) { 
+        if (temp.empty()) continue;
+        words.push_back(temp);
+        temp.clear();
+        continue;
+      }
+      temp+=c;
+    }
+    if (!temp.empty()) {
+      words.push_back(temp);
+    }
+    if (words.empty()) continue;
+    WL_engine::type role = WL_engine::type::loader; 
+    bool has_suffix = false;
+    if (words.back() == "loader" || words.back() == "runtime") {
+      if (words.back() == "runtime") role=WL_engine::type::runtime; 
+      has_suffix = true;
+    }
+    if (words.size() == 1 && has_suffix) {
+      std::cerr << "Malformed loader config!\nPlease add a command before the suffix!\n";
+      return -1;
+    }
+    char* path = new char[words[0].size()+1];
+    ssize_t argc = words.size() - has_suffix; // false = 0, true = 1
+    char** args = new char*[argc + 1];
+    args[0] = path;
+    for (int i = 1; i < argc; i++) {
+      args[i] = new char[words[i].size()+1];
+      std::memcpy(args[i], words[i].data(), words[i].size()+1);
+    } 
+    args[argc] = nullptr;
+    std::memcpy(path, words[0].data(), words[0].size()+1);
+    children.push_back(WL_engine::execve_template{
+        .path = path,
+        .argv = args,
+        .envp = envp,
+        .role = role,
+        });
+  }
   WL_engine::begin(children);
   WL_engine::rend::Instance render(WL_engine::rend::render_backend::OPENGL, {});
-  auto tex_id = render.load_img("src/test_assets/placeholder.png");
+  // auto tex_id = render.load_img("src/test_assets/placeholder.png");
   while (!render.should_close()) {
     render.clear();
-    render.drawSolidRect(0, {10, 10}, {100, 100}, {1.0f, 1.0f, 1.0f, 1.0f});
-    render.schedule_textured(0, {10, 120}, {100, 100}, tex_id, {0, 0, 64, 64});
+    
     render.draw();
     render.swap();
     glfwWaitEventsTimeout(0.1);

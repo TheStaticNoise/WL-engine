@@ -30,7 +30,7 @@ namespace WL_engine::events {
         if (!inited) return;
         for (const client& cl : clients) {
           auto e = cl.events.find(signal);
-          if (e != cl.events.end()) {
+          if (e != cl.events.end() && e->second.handler) {
             // hit
             e->second.handler(signal);
           }
@@ -38,18 +38,15 @@ namespace WL_engine::events {
       }
       void listen(ssize_t clientID, ssize_t signal, void (*handler)(ssize_t)) {
         if (!inited) return;
-        if (clientID > 0 || clientID < clients.size()) {
+        if (clientID >= 0 && clientID < clients.size()) {
           clients[clientID].events.insert_or_assign(signal, event{handler});
         }
       }
       void unsubscribe(ssize_t clientID, ssize_t signal) {
         if (!inited) return;
-        if (clientID > 0 || clientID < clients.size()) {
+        if (clientID >= 0 && clientID < clients.size())  {
           clients[clientID].events.erase(signal);
         }
-      }
-      int64_t get_id() {
-        return clients.size();
       }
   };
   data context;
@@ -59,7 +56,7 @@ namespace WL_engine::events {
     context.set_inited();
   }
 
-  class EventClient {
+  class EventClient { // lightweight wrapper, can be copied
     private: 
       ssize_t clientID;
     public:

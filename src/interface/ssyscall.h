@@ -38,13 +38,13 @@ namespace WL_engine::ssycall {
   }
 
   struct request {
-    //   [cmd size - uint32_t] [cmd type - uint16_t] [cmd action - uint16_t] [req id - uint32_t] [reserved - uint32_t] [payload]
+    //   [cmd size - uint32_t] [req id - uint32_t] [cmd type - uint16_t] [cmd action - uint16_t] [reserved - uint32_t] [payload start]
     uint32_t size;
     uint32_t id;
     uint16_t type;
     uint16_t action;
-    uint32_t DONT_TOUCH_IDIOT = 0;
-    uint8_t* payload;
+    uint32_t DONT_TOUCH_IDIOT = 0; // 16 bytes
+    // uint8_t* payload; from here payload starts
     
   };
   struct response {
@@ -53,10 +53,11 @@ namespace WL_engine::ssycall {
     result res; // 2
     uint16_t flagset; // 2
     uint32_t ALSO_DONT_TOUCH = 0; // 4 
-    uint8_t* payload; // 8
+    // uint8_t* payload; // 8 same
   };
-  static_assert(std::is_standard_layout_v<response>, "[WL engine comp err] invalid response struct align (expected offset of payload: 16 bytes)");
-  static_assert(offsetof(response, payload) == 16, "[WL engine comp err] wrong payload pos");
+  static_assert(offsetof(request, DONT_TOUCH_IDIOT) == 12, "[WL engine comp err] wrong payload pos");
+  static_assert(offsetof(response, ALSO_DONT_TOUCH) == 12, "[WL engine comp err] wrong payload pos");
+  
 }
 
 /*
