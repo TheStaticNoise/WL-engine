@@ -1,7 +1,7 @@
 # wl engine
 
 ## status
-wip
+wip, has very little features, but forward we go!
 
 ## name meaning
 wl engine means world light engine
@@ -31,12 +31,16 @@ or unreal w/ c++) but it is:
 - isolated: a game bug won't take down the engine (tho, if it crashes, the engine will just restart the service)
 - language-agnostic: no strict language requirement
 
-## planned
+## made
 
 - window opening
+- nodes 
+- simple loader file
 - opengl
+
+## planned
+
 - pipes
-- nodes
 - 2d
 
 ## ai usage disclosure

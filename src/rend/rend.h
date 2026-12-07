@@ -8,7 +8,9 @@
 #include "img.h"
 #include <cstdint>
 #include <optional>
+#include "../logic/events.h"
 #include "vecx.h"
+#include "../interface/event.h"
 #include "window/graph.h"
 #include "format.h"
 #define WLENGINE_HANDLE_OPENGL 1
@@ -17,14 +19,31 @@
 #endif
 namespace WL_engine {
   namespace rend {
+    struct windata {
+      int64_t x, y, fx, fy;
+    };
+    WL_engine::events::EventClient cl;
+    static void framebuffer_size_callback(GLFWwindow* window, int width, int height) {
+      glViewport(0, 0, width, height);
+      auto ptr = glfwGetWindowUserPointer(window);
+      windata* data = static_cast<windata*>(ptr);
+      data->fx = width;
+      data->fy = height;
+      cl.broadcast(WL_engine::defines::signal(WL_engine::defines::events::fbResize));
+    }
+    static void size_callback(GLFWwindow* window, int width, int height) {
+      glViewport(0, 0, width, height);
+      auto ptr = glfwGetWindowUserPointer(window);
+      windata* data = static_cast<windata*>(ptr);
+      data->x = width;
+      data->y = height;
+      cl.broadcast(WL_engine::defines::signal(WL_engine::defines::events::resize));
+    }
     enum class render_backend: uint8_t {NONE, OPENGL, VULKAN, SDL}; 
     class Instance {
       private:
         GLFWwindow* window;
         gl::Instance* glWorker = nullptr;
-        struct windata {
-          int64_t x, y, fx, fy;
-        };
         windata data = {
           .x = 0,
           .y = 0,
@@ -36,6 +55,7 @@ namespace WL_engine {
           glWorker = new gl::Instance; 
         }
       public:
+        windata get_windata() {return data;}
         int create_window(graph::window_config cfg) {
           window = graph::create_window(cfg);
           if (!window) {
@@ -49,9 +69,6 @@ namespace WL_engine {
         inline bool should_close() {
           return glfwWindowShouldClose(window);
         }
-        static void resize_callback(GLFWwindow* windowdata) {
-          return;
-        }
         Instance(render_backend back, graph::window_config cfg) {
           if (!glfwInit()) throw std::runtime_error("GLFW INIT ERR");
           if (create_window(cfg)) throw std::runtime_error("GLFW WINDOW ERR");
@@ -60,6 +77,8 @@ namespace WL_engine {
           glfwGetFramebufferSize(window, &x, &y);
           //glViewport(0, 0, x, y);
           glfwSetWindowUserPointer(window, &data);
+          glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+          glfwSetWindowSizeCallback(window, size_callback);
           switch (back) {
             case render_backend::NONE:
             case render_backend::OPENGL:
@@ -88,7 +107,7 @@ namespace WL_engine {
         }
 
         int64_t uploadTexture(uint8_t* data, int64_t x, int64_t y, texture_format format) {
-            switch (rend) {
+          switch (rend) {
             case render_backend::NONE:
               return -1;
             case render_backend::OPENGL: 

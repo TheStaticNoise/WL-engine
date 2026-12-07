@@ -43,7 +43,7 @@ namespace WL_engine::FFI {
         dup2(obj.client_read, STDIN_FILENO);
     }
     // call on process termination
-    inline void terminate(port obj) {
+    inline void terminate(port& obj) {
         close(obj.client_read);
         close(obj.client_write);
         close(obj.read);

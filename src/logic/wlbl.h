@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <unordered_map>
 #include "lexer.h"
 
@@ -20,7 +21,10 @@ namespace WL_engine::wlbl {
     vec2,
     vec4,
     lparen,
-    rparen, 
+    rparen,
+    node,
+    equ,
+
   };
   constexpr static auto to_i32 = [](token_t tok) {return static_cast<int32_t>(tok);};
   static std::unordered_map<std::string, int32_t> vocab = {
@@ -33,11 +37,16 @@ namespace WL_engine::wlbl {
     {",", to_i32(token_t::col)},
     {":", to_i32(token_t::dcol)},
     {".", to_i32(token_t::dot)},
-    {"WL_2D", to_i32(token_t::_2d)},
-    {"WL_3D", to_i32(token_t::_3d)},
+    {"wl_2D", to_i32(token_t::_2d)},
+    {"wl_3D", to_i32(token_t::_3d)},
     {"vec2", to_i32(token_t::vec2)},
     {"vec4", to_i32(token_t::vec4)},
     {"(", to_i32(token_t::lparen)},
     {")", to_i32(token_t::rparen)},
+    {"node", to_i32(token_t::node)},
+    {"=", to_i32(token_t::equ)},
+  };
+  struct parsed_wlbl {
+    std::vector<std::unique_ptr<parsed_wlbl>> child;
   };
 }

@@ -14,7 +14,7 @@ constexpr uint64_t WLSS_MAX_PAYLOAD = 2048*1024;
 
 // on payload size higher than defined send a rejection, soft exit and then terminate connection
 
-namespace WL_engine::ssycall {
+namespace WL_engine::ssyscall {
   enum class result: uint16_t {
     accepted,
     rejected,

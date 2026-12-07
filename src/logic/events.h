@@ -50,10 +50,13 @@ namespace WL_engine::events {
       }
   };
   data context;
-
+  bool inited = false;
   static void init() { 
-    context = data{};
-    context.set_inited();
+    if (!inited) {
+      context = data{};
+      context.set_inited();
+      inited = true;
+    }
   }
 
   class EventClient { // lightweight wrapper, can be copied
