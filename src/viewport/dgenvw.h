@@ -64,9 +64,6 @@ namespace WL_engine::viewport {
 
       void render(rend::Instance& instance) {
         if (active_cam < 0 || active_cam >= Cameras.size()) return;
-        std::cerr << "render: cam=" << active_cam
-          << " size=" << (active_cam >= 0 ? Cameras[active_cam].size : dim_t{})
-          << " objs=" << map.size() << '\n';
         auto& cam = Cameras[active_cam];
         
         int64_t cam_left = cam.pos[0];
