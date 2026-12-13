@@ -45,3 +45,24 @@ jobs:
           name: wl_engine-${{ matrix.distro }}
           path: release/wl_engine.o
           if-no-files-found: error
+  release:
+    needs: linux
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for dir in dist/wl_engine-*; do
+            chmod +x "$dir/wl_engine.o"
+            tar -czf "${dir##*/}.tar.gz" -C "$dir" wl_engine.o
+          done
+          gh release create "$GITHUB_REF_NAME" *.tar.gz --verify-tag --generate-notes
