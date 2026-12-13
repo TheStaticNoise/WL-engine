@@ -21,6 +21,7 @@ int main(int argc, char* argv[], char* envp[]) {
   std::vector<WL_engine::execve_template> children;
   namespace fs = std::filesystem;
   // look around, aren't you missing something important
+  /*
   if (!fs::is_regular_file(fs::current_path() / "wlengine.load")) {
     std::cerr << 
       "cannot find the loader file (wlengine.load), please create one and " 
@@ -34,6 +35,7 @@ int main(int argc, char* argv[], char* envp[]) {
   }
   std::fstream file;
   file.open(fs::current_path() / "wlengine.load", std::ios::in);
+  
   if (!file.is_open()) {
     std::cerr <<
       "error opening file!\n";
@@ -86,6 +88,7 @@ int main(int argc, char* argv[], char* envp[]) {
         .role = role,
         });
   }
+  */
   WL_engine::events::init();
   WL_engine::runner::run runner(children);
   return runner.begin();

@@ -62,18 +62,31 @@ namespace WL_engine::events {
   class EventClient { // lightweight wrapper, can be copied
     private: 
       ssize_t clientID;
+      std::vector<ssize_t> subscribed_signals;
     public:
+      EventClient(const EventClient&) = delete;
+      EventClient& operator=(const EventClient&) = delete;
       EventClient() {
         clientID = context.create_client();
       }
       inline void subscribe(ssize_t signal, void (*handler)(ssize_t)) {
         context.listen(clientID, signal, handler);
+        subscribed_signals.push_back(signal);
       }
       inline void unsubscribe(ssize_t signal) {
         context.unsubscribe(clientID, signal);
+        int64_t i = 0;
+        for (; i < subscribed_signals.size() && subscribed_signals[i] != signal;i++);
+        if (i == subscribed_signals.size()) return;
+        subscribed_signals.erase(subscribed_signals.begin() + i);
       }
       inline void broadcast(ssize_t signal) {
         context.broadcast(signal);
+      }
+      ~EventClient() {
+        while (!subscribed_signals.empty()) {
+          unsubscribe(subscribed_signals.back());
+        }
       }
   };
 }

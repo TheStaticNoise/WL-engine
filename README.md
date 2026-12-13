@@ -2,9 +2,17 @@
 
 ## status
 wip, has very little features, but forward we go!
+for now it has a hardcoded showcase of what it can do, 
+buggy, no resizes, but works!
+test map controls:
+w - up
+s - down
+a - left
+d - right
+underneath there's insane amount of machinery, which will soon be converted into an engine (check the code pls)
 
 ## name meaning
-wl engine means world light engine
+wl engine - "world light engine"
 
 ### -- linux only! --
 

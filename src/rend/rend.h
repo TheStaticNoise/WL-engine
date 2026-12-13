@@ -55,7 +55,11 @@ namespace WL_engine {
           glWorker = new gl::Instance; 
         }
       public:
-        windata get_windata() {return data;}
+        windata get_windata() {           
+          int x, y;
+          glfwGetFramebufferSize(window, &x, &y);
+          data.fx = x;
+          data.fy = y;   return data;}
         int create_window(graph::window_config cfg) {
           window = graph::create_window(cfg);
           if (!window) {
@@ -69,6 +73,10 @@ namespace WL_engine {
         inline bool should_close() {
           return glfwWindowShouldClose(window);
         }
+        inline void set_keycall(GLFWkeyfun callback) {
+          glfwSetKeyCallback(window, callback);
+        }
+
         Instance(render_backend back, graph::window_config cfg) {
           if (!glfwInit()) throw std::runtime_error("GLFW INIT ERR");
           if (create_window(cfg)) throw std::runtime_error("GLFW WINDOW ERR");
@@ -79,10 +87,14 @@ namespace WL_engine {
           glfwSetWindowUserPointer(window, &data);
           glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
           glfwSetWindowSizeCallback(window, size_callback);
+          glfwGetFramebufferSize(window, &x, &y);
+          data.fx = x;   // add
+          data.fy = y;   // add
           switch (back) {
             case render_backend::NONE:
             case render_backend::OPENGL:
               init_gl();
+              set_backend(render_backend::OPENGL);
               glWorker->set_canvasSize({x, y});
               glViewport(0, 0, x, y);
               break;
@@ -149,9 +161,12 @@ namespace WL_engine {
         void clear() {
           switch (rend) {
             case render_backend::OPENGL:
+              glfwMakeContextCurrent(window);
+              glClearColor(0.4f, 0.0f, 0.4f, 1.0f);
+              glClear(GL_COLOR_BUFFER_BIT);
               glWorker->clear_obj();
               return;
-            default: 
+            default:
               return;
           }
         }

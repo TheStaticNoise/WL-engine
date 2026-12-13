@@ -63,7 +63,7 @@ namespace WL_engine::lexer {
           case ',': case ';':
                       table[i] = ClassifyType::Delimiter; break;
           default   : table[i] = (i < 0x20 || i == 0x7F) ? ClassifyType::None
-                                                         : ClassifyType::Special; break;
+                      : ClassifyType::Special; break;
         }
       }
     }
@@ -94,63 +94,88 @@ namespace WL_engine::lexer {
     const std::size_t n = source.size();
 
     auto class_at = [&](std::size_t i) {
-      return classify_table[static_cast<uint8_t>(source[i])]; // cast: char may be signed
+      return classify_table[static_cast<uint8_t>(source[i])];
     };
+
     auto can_extend = [](ClassifyType from, ClassifyType to) {
       return (headers[static_cast<uint8_t>(from)] & bit(to)) != 0;
     };
-    auto emit = [&](std::size_t s, std::size_t e, kind_t kind) {
-      auto [it, inserted] = tokens.try_emplace(std::string(source.substr(s, e - s)),
-                                               static_cast<uint32_t>(tokens.size()));
-      file.tokens.push_back({static_cast<int64_t>(s), static_cast<int64_t>(e), it->second, kind});
-    };
 
+    auto emit = [&](std::size_t s, std::size_t e, kind_t kind) {
+      auto it = tokens.find(std::string(source.substr(s, e - s)));
+
+      if (it == tokens.end()) {
+        const uint32_t id = static_cast<uint32_t>(tokens.size());
+        it = tokens.emplace(
+            std::string(source.substr(s, e - s)), id
+            ).first;
+      }
+      file.tokens.push_back({
+          static_cast<int64_t>(s),
+          static_cast<int64_t>(e),
+          it->second,
+          kind
+          });
+    };
     std::size_t i = 0;
     while (i < n) {
       const std::size_t start = i;
       const ClassifyType x = class_at(i);
       ++i;
-
       switch (x) {
         case ClassifyType::Space:
         case ClassifyType::Ignore:
-          continue; // skipped, no token
+          continue;
         case ClassifyType::Newline:
           emit(start, i, kind_t::lex_tok);
           continue;
         case ClassifyType::None:
-          emit(start, i, kind_t::unknown); // one byte, lexing continues
+          emit(start, i, kind_t::unknown);
           continue;
         case ClassifyType::Delimiter:
-          emit(start, i, kind_t::special); // single byte, no munch
+          emit(start, i, kind_t::special);
           continue;
         case ClassifyType::Quote:
         case ClassifyType::DQuotes: {
-          const char q = source[start];
-          while (i < n) {
-            const char c = source[i];
-            if (c == '\\' && i + 1 < n) { i += 2; continue; } // escaped char
-            ++i;
-            if (c == q) break;
-          }
-          emit(start, i, kind_t::lex_tok); // unterminated string runs to EOF
-          continue;
-        }
+                                      const char q = source[start];
+                                      while (i < n) {
+                                        const char c = source[i];
+                                        if (c == '\\' && i + 1 < n) {
+                                          i += 2;
+                                          continue;
+                                        }
+                                        ++i;
+                                        if (c == q) break;
+                                      }
+                                      emit(start, i, kind_t::lex_tok);
+                                      continue;
+                                    }
         default: {
-          while (i < n && can_extend(x, class_at(i))) ++i;
-          kind_t kind;
-          switch (x) {
-            case ClassifyType::IdentifierChar: kind = kind_t::identifier; break;
-            case ClassifyType::Number:         kind = kind_t::number;     break;
-            case ClassifyType::Dot:            kind = (i - start > 1) ? kind_t::number   // ".5"
-                                                                      : kind_t::special; // lone "."
-                                                                      break;
-            default:                           kind = kind_t::special;    break;
-          }
-          emit(start, i, kind);
-        }
+                   while (i < n && can_extend(x, class_at(i))) ++i;
+                   kind_t kind;
+                   switch (x) {
+                     case ClassifyType::IdentifierChar:
+                       kind = kind_t::identifier;
+                       break;
+
+                     case ClassifyType::Number:
+                       kind = kind_t::number;
+                       break;
+
+                     case ClassifyType::Dot:
+                       kind = (i - start > 1)
+                         ? kind_t::number
+                         : kind_t::special;
+                       break;
+
+                     default:
+                       kind = kind_t::special;
+                       break;
+                   }
+                   emit(start, i, kind);
+                 }
       }
     }
     return file;
-  }
+  };
 }

@@ -38,3 +38,7 @@ enum class flags: uint16_t {
 };
 ```
 
+node/1:
+- new rect:
+- - payload:
+- - - [] 

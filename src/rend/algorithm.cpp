@@ -7,7 +7,7 @@ using namespace WL_engine::algorithm;
 unsigned int bloom(colorStd** src, colorStd* dest, std::size_t H, std::size_t W, unsigned char t, unsigned char min_carry) {
     std::size_t hArrS = H * sizeof(unsigned char*);
     std::size_t size = H * W;
-    unsigned char* arena = (unsigned char*) malloc(hArrS + size);
+    unsigned char* arena = (unsigned char*)calloc(1, hArrS + size);
 
     unsigned char** w = (unsigned char**) arena;
     unsigned char* data = arena + hArrS;

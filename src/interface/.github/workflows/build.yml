@@ -1,0 +1,47 @@
+name: build
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: ${{ matrix.distro }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu
+            image: ubuntu:24.04
+            setup: apt-get update && apt-get install -y build-essential git ca-certificates libglfw3-dev libgl-dev libstb-dev
+          - distro: debian
+            image: debian:stable
+            setup: apt-get update && apt-get install -y build-essential git ca-certificates libglfw3-dev libgl-dev libstb-dev
+          - distro: fedora
+            image: fedora:latest
+            setup: dnf install -y gcc gcc-c++ make git glfw-devel libglvnd-devel stb_image-devel
+          - distro: arch
+            image: archlinux:latest
+            setup: pacman -Syu --noconfirm base-devel git glfw libglvnd stb
+
+    steps:
+      - name: Dependencies
+        run: ${{ matrix.setup }}
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build
+        env:
+          CPATH: ../../external/glad/include
+        run: make -C src/interface
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wl_engine-${{ matrix.distro }}
+          path: release/wl_engine.o
+          if-no-files-found: error

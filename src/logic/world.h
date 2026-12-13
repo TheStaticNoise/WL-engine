@@ -1,8 +1,9 @@
 #include <cstdint>
 #include <vector>
-#include "rend.h"
-#include "vecx.h"
+#include "../rend/rend.h"
+#include "../rend/vecx.h"
 #include <variant>
+
 namespace WL_engine::scene2d {
   struct rect_solid {
     rend::vec2<int64_t> pos;
