@@ -43,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: wl_engine-${{ matrix.distro }}
-          path: release/wl_engine.o
+          path: release/wl_engine
           if-no-files-found: error
   release:
     needs: linux
@@ -62,7 +62,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           for dir in dist/wl_engine-*; do
-            chmod +x "$dir/wl_engine.o"
+            chmod +x "$dir/wl_engine"
             tar -czf "${dir##*/}.tar.gz" -C "$dir" wl_engine.o
           done
           gh release create "$GITHUB_REF_NAME" *.tar.gz --verify-tag --generate-notes

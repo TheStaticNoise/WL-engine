@@ -24,7 +24,6 @@ namespace WL_engine::showcase {
     return map;
   }
   void step(viewport::Map2D& map, int64_t cam, rend::vec2<int64_t> disp) {
-    std::cerr << "called step!\n";
     map.displace_cam(cam, disp);
   }
 }
