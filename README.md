@@ -39,6 +39,8 @@ or unreal w/ c++) but it is:
 - isolated: a game bug won't take down the engine (tho, if it crashes, the engine will just restart the service)
 - language-agnostic: no strict language requirement
 
+## how to run, download a release, extract the binary, run! (either from terminal or from wherever you like!)
+
 ## made
 
 - window opening
