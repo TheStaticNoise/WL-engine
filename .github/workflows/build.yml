@@ -63,6 +63,6 @@ jobs:
         run: |
           for dir in dist/wl_engine-*; do
             chmod +x "$dir/wl_engine"
-            tar -czf "${dir##*/}.tar.gz" -C "$dir" wl_engine.o
+            tar -czf "${dir##*/}.tar.gz" -C "$dir" wl_engine
           done
           gh release create "$GITHUB_REF_NAME" *.tar.gz --verify-tag --generate-notes
